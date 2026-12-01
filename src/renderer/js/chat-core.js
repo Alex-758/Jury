@@ -65,7 +65,7 @@ window.MM = window.MM || {};
     b.classList.toggle('ready', on || inp.value.trim().length > 0);
     U.$('.input-row').classList.toggle('off', on);
     if (on) inp.placeholder = '生成中，请稍候…';
-    else inp.placeholder = '输入消息…  Enter 发送，Shift+Enter 换行，可粘贴/拖入或点 + 加附件';
+    else inp.placeholder = api.isMobile ? '输入消息…' : '输入消息…  Enter 发送，Shift+Enter 换行，可粘贴/拖入或点 + 加附件';
   }
 
   function selectedModels() {

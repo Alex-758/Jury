@@ -15,6 +15,7 @@ const { spawn, spawnSync } = require('child_process');
 const { protocol } = require('electron');
 
 let imagesDir = null;
+const newImages = new Set();
 
 const MIME_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const EXT_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', bmp: 'image/bmp' };
@@ -26,6 +27,7 @@ function registerScheme() {
 }
 
 function init(dataDir) {
+  newImages.clear();
   imagesDir = path.join(dataDir, 'images');
   try { fs.mkdirSync(imagesDir, { recursive: true }); } catch (e) { /* 已存在或无权限：后续读写各自报错 */ }
 }
@@ -54,6 +56,7 @@ async function saveImage(payload) {
   const id = crypto.randomBytes(8).toString('hex');
   const file = path.join(imagesDir, id + '.' + ext);
   fs.writeFileSync(file, buf);
+  newImages.add(id + '.' + ext);
   let text = '';
   if (!p.skipOcr && process.platform === 'win32') {
     try { text = await ocrFile(file); } catch (e) { text = ''; }
@@ -104,7 +107,7 @@ function gc(sessions) {
   let entries = [];
   try { entries = fs.readdirSync(imagesDir); } catch (e) { return; }
   for (const name of entries) {
-    if (used.has(name) || !FILE_RE.test(name)) continue;
+    if (used.has(name) || newImages.has(name) || !FILE_RE.test(name)) continue;
     try { fs.unlinkSync(path.join(imagesDir, name)); } catch (e) { /* 文件被占用等：留到下次 */ }
   }
 }
@@ -224,9 +227,9 @@ function runCmd(cmd, args, timeoutMs, opts) {
 
 // JS 通道：PDF（pdfjs-dist 惰性加载，避免启动时刷 canvas 警告）
 async function extractPdfJs(file) {
-  const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const data = new Uint8Array(fs.readFileSync(file));
-  const doc = await pdfjs.getDocument({ data: data, verbosity: 0 }).promise;
+  const doc = await pdfjs.getDocument({ data: data, verbosity: 0, isEvalSupported: false, disableFontFace: true }).promise;
   try {
     const pages = [];
     // 文本量早停：渲染层拿到全文后只取前 3 万字符进上下文（MAX_DOC_CHARS），

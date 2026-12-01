@@ -1,0 +1,10 @@
+{
+  "appId": "com.local.jury",
+  "appName": "Jury",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#faf9f5",
+    "initialFocus": false
+  }
+}

@@ -1,0 +1,64 @@
+html.mobile { --ctl-h: 40px; --gut: 16px; height: 100%; }
+.mobile body { height: var(--mobile-height, 100dvh); overflow: hidden; overscroll-behavior: none; }
+.mobile #app { height: 100%; }
+.mobile #win-controls { display: none; }
+.mobile #topbar { -webkit-app-region: no-drag; }
+.mobile button, .mobile .chip, .mobile .toggle { touch-action: manipulation; }
+.mobile input, .mobile textarea, .mobile select { font-size: 16px; }
+.mobile #input { font-size: 16px; line-height: 1.5; min-height: 30px; max-height: 160px; }
+.mobile .s-actions { opacity: 1; }
+.mobile .s-actions button { min-width: 36px; min-height: 34px; }
+.mobile .ac-copy, .mobile .tool-btn { min-height: 36px; }
+.mobile .ac-body { font-size: 15px; line-height: 1.8; }
+.mobile .user-bubble { font-size: 15px; max-width: 92%; }
+.mobile #mobile-menu { min-width: 46px; min-height: 40px; flex-shrink: 0; }
+.mobile #mobile-shade { display: none; }
+.mobile #composer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.mobile #input::placeholder { font-size: 14px; }
+.mobile #model-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 8px; }
+.mobile #model-chips .chip { flex-shrink: 0; min-height: 34px; }
+.mobile .settings-dialog { --dlg-h: var(--mobile-height, 100dvh); }
+@media (max-width: 799px) {
+  .mobile #sidebar { position: fixed; inset: 0 auto 0 0; width: min(310px, 86vw); z-index: 110;
+    transform: translateX(-100%); transition: transform .18s ease; }
+  .mobile.sidebar-open #sidebar { transform: translateX(0); box-shadow: 8px 0 28px rgba(30,26,20,.12); }
+  .mobile.sidebar-open #mobile-shade { display: block; position: fixed; inset: 0; z-index: 109; border: 0; background: rgba(30,26,20,.36); }
+  .mobile #main { width: 100%; }
+  .mobile #topbar { height: auto; min-height: 56px; padding: 5px 10px; flex-wrap: wrap; gap: 2px 8px; }
+  .mobile #session-title { font-size: 15px; flex: 1; min-width: 0; }
+  .mobile .topbar-actions { width: 100%; justify-content: flex-end; gap: 5px; padding-bottom: 4px; }
+  .mobile .topbar-actions > .btn-ghost { min-height: 36px; padding: 6px 8px; }
+  .mobile .toggle { min-height: 34px; padding: 5px 7px; gap: 5px; }
+  .mobile .tgl-label { max-width: none; }
+  .mobile #messages { padding: 20px 16px 12px; }
+  .mobile .answers { grid-template-columns: minmax(0, 1fr); }
+  .mobile .answer-card { padding-left: 0; padding-right: 0; }
+  .mobile .answers .answer-card + .answer-card { border-left: none; border-top: 1px solid var(--border); padding-top: 18px; }
+  .mobile .side-foot { flex-direction: row; }
+  .mobile .input-row { padding: 8px; }
+  .mobile .empty-state { padding: 26px 16px; }
+  .mobile .empty-guide { max-width: 100%; }
+  .mobile .settings-dialog { width: 100vw; height: 100%; max-height: none; border-radius: 0; flex-direction: column; }
+  .mobile .settings-side { width: 100%; padding: 13px 10px 8px; flex-direction: row; flex-wrap: wrap; gap: 4px; border-right: 0;
+    border-bottom: 1px solid var(--border); padding-right: 48px; }
+  .mobile .settings-title { width: 100%; font-size: 17px; padding: 0 4px 7px; }
+  .mobile .settings-nav { flex: 0 0 auto; font-size: 13px; padding: 9px 10px; min-height: 38px; }
+  .mobile .settings-spacer, .mobile #btn-settings-close { display: none; }
+  .mobile .settings-main { min-height: 0; }
+  .mobile .settings-pane.active { max-height: none; height: 100%; padding: 18px 14px 32px; }
+  .mobile .model-layout { flex-direction: column; gap: 12px; }
+  .mobile .model-list { width: 100%; max-height: 190px; }
+  .mobile .pm-head { padding: 0 0 14px; gap: 10px; }
+  .mobile .pm-body { padding: 0; }
+  .mobile .pm-head-ops { width: 100%; flex-wrap: wrap; }
+  .mobile .hrow { flex-wrap: wrap; gap: 7px; }
+  .mobile .hrow > label { width: 100%; }
+  .mobile .hctl { width: 100%; flex-wrap: wrap; }
+  .mobile .m-row2 { grid-template-columns: max-content minmax(0, 1fr); }
+  .mobile .uu-bars, .mobile .uu-rank { min-width: 0; }
+  .mobile .uu-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobile .confirm-dialog { max-height: 88%; overflow: auto; }
+  .mobile .av-panel { width: 96vw; max-height: 92%; }
+  .mobile #toast { max-width: calc(100vw - 28px); font-size: 14px; }
+}
+@media (min-width: 800px) { .mobile #mobile-menu { display: none; } }

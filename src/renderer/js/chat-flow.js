@@ -4,6 +4,18 @@
   // 发送重入锁：附件 OCR/文档提取期间 send() 停在 await 上，此时 streaming 尚未置位，
   // 再次点击发送会完整通过上面的全部检查，恢复后重复入列消息、重复发起请求（双重计费）。
   let sendLock = false;
+  async function sendSavedRequest(method, payload) {
+    const token = runToken;
+    const saved = await MM.save({ immediate: true });
+    if (token !== runToken || !pending.has(payload.requestId)) {
+      const ids = method === 'synthesize' ? ['__merge__'] : payload.targets.map(t => t.model.id);
+      for (const modelId of ids) handleEvent({ requestId: payload.requestId, modelId: modelId, type: 'error', message: '已停止' });
+      handleEvent({ requestId: payload.requestId, type: 'all-done' });
+      return false;
+    }
+    if (saved === false) throw new Error('保存失败，尚未向模型发起请求，请恢复存储后重试');
+    return api[method](payload);
+  }
   async function send() {
     if (streamingHere()) { stopAll(); return; }
     if (streaming) {
@@ -105,6 +117,8 @@
         curSearchId = searchId;
         curSearchSessionId = s.id;
         try {
+          if (await MM.save({ immediate: true }) === false) throw new Error('保存失败，尚未发起搜索请求');
+          if (runToken !== myToken) throw new Error('已停止');
           searchResults = await api.search(userMsg.content, 6, searchId);
           if (!searchResults || !searchResults.length) U.toast('联网搜索未返回结果（可在设置中检查搜索引擎）');
         } catch (e) {
@@ -204,7 +218,7 @@
       scrollBottom(true);
     }
     try {
-      await api.send({ requestId: reqId, targets: targets, searchOn: false });
+      await sendSavedRequest('send', { requestId: reqId, targets: targets, searchOn: false });
     } catch (e) {
       pending.delete(reqId);
       streaming = null;
@@ -220,9 +234,16 @@
   }
 
   // ---------- 事件分发（全局只订阅一次） ----------
+  let streamSaveTimer = 0;
   function handleEvent(ev) {
     const ctx = pending.get(ev.requestId);
     if (!ctx) return;
+    if (!api.isMobile && !streamSaveTimer) {
+      streamSaveTimer = setTimeout(function () { streamSaveTimer = 0; MM.save({ immediate: true }); }, 1000);
+    }
+    if (ev.type === 'done' && ev.finish === 'interrupted') {
+      ev = Object.assign({}, ev, { type: 'error', message: '流式传输提前结束，回答可能不完整，可重试' });
+    }
     const wrap = U.$('#messages');
 
     if (ev.type === 'all-done') {
@@ -300,9 +321,10 @@
         ctx.mergeMsg.content = U.stripEmoji(ctx.mergeMsg.content + ev.text);
         scheduleStreamPaint(body, function () { if (!ctx.mergeFailed) paintStreamText(body, ctx.mergeMsg.content); });
       }
-      else if (ev.type === 'done' && ev.usage) {
+      else if (ev.type === 'done') {
+        ctx.mergeMsg.status = 'done';
         // 综合也是真实请求，占用量要一并记下并显示，否则统计会漏掉这一项
-        ctx.mergeMsg.usage = ev.usage;
+        if (ev.usage) ctx.mergeMsg.usage = ev.usage;
         status.innerHTML = '<span class="badge ok">完成</span>' + usageBadge(ev.usage, { modelId: ctx.mergeMsg.modelId });
       }
       else if (ev.type === 'error') {
@@ -310,17 +332,20 @@
           // 停止与普通回答口径一致：保留已生成的半份报告并标“已停止”，不整份回滚
           //（模型综合一次几十秒，误停全丢太伤）；重出完整版用「重新综合」
           ctx.mergeMsg.stopped = true;
+          ctx.mergeMsg.status = 'stopped';
           if (ev.usage) ctx.mergeMsg.usage = ev.usage;
           ctx.mergeMsg.content += '\n\n（已停止，内容不完整，可点「重新综合」重出完整版）';
           status.innerHTML = '<span class="badge muted">已停止</span>' + usageBadge(ctx.mergeMsg.usage, { modelId: ctx.mergeMsg.modelId });
         } else {
           // 综合失败：回滚 merge 状态，允许用户再次点击“综合回答”
           ctx.mergeFailed = true; // 标记失败，随后的 all-done 不能把状态改回“完成”
+          ctx.mergeMsg.status = 'error';
+          ctx.mergeMsg.error = ev.message;
           ctx.mergeMsg.content += '\n\n（综合失败：' + ev.message + '）';
           status.innerHTML = '<span class="badge err">失败</span>';
         }
         if (ctx.am) {
-          if (!ctx.mergeMsg.stopped) ctx.am.merge = null;
+          if (!ctx.mergeMsg.stopped && !ctx.mergeMsg.content) ctx.am.merge = null;
           syncMergeToVersion(ctx.am);
           const oldTools = byRound('.round-tools', ctx.roundId, wrap);
           if (oldTools) oldTools.replaceWith(roundTools(ctx.am, true));
@@ -387,7 +412,8 @@
       if (ev.usage) res.usage = ev.usage;
       body.classList.remove('streaming');
       if (res.status === 'error') {
-        body.innerHTML = '<div class="ac-error">失败：' + U.esc(U.stripEmoji(ev.message)) + '</div>';
+        body.classList.add('md');
+        body.innerHTML = (res.content ? mdHtml(res, res.content) : '') + '<div class="ac-error">失败：' + U.esc(U.stripEmoji(ev.message)) + '</div>';
       } else if (res.content) {
         body.classList.add('md');
         body.innerHTML = mdHtml(res, res.content);
@@ -567,7 +593,7 @@
     if (!fresh) renderAll(); // 网格不在 DOM（理论不可达）：走 live 重建路径重新绑定节点
     scrollBottom(true);
     try {
-      await api.send({ requestId: reqId, targets: [{ model: stripModel(flat), messages: history,
+      await sendSavedRequest('send', { requestId: reqId, targets: [{ model: stripModel(flat), messages: history,
         searchOn: searchOn && nativeSearch(flat) }], searchOn: false });
     } catch (e) {
       pending.delete(reqId);
@@ -641,7 +667,7 @@
     const source = cfg.synthSource || 'frontend';
 
     // 综合回答挂在轮次上（不再作为独立消息），并同步进当前版本快照
-    am.merge = { content: '', mode: source === 'frontend' ? 'frontend' : 'model', createdAt: Date.now() };
+    am.merge = { content: '', mode: source === 'frontend' ? 'frontend' : 'model', status: source === 'frontend' ? 'done' : 'streaming', createdAt: Date.now() };
     s.updatedAt = Date.now();
     // 前端合并是同步完成的，直接等下面的最终保存即可；只有模型综合需要先落盘占位
     if (source !== 'frontend') MM.save();
@@ -710,7 +736,7 @@
       roundId: roundId
     });
     try {
-      await api.synthesize({ requestId: reqId, model: stripModel(model), messages: synthMsgs });
+      await sendSavedRequest('synthesize', { requestId: reqId, model: stripModel(model), messages: synthMsgs });
     } catch (e) {
       pending.delete(reqId);
       streaming = null;
@@ -1096,7 +1122,7 @@
       rvRefs: inView ? reviewRefsOf(card) : null
     });
     try {
-      await api.send({ requestId: reqId, targets: targets, searchOn: false });
+      await sendSavedRequest('send', { requestId: reqId, targets: targets, searchOn: false });
     } catch (e) {
       pending.delete(reqId);
       streaming = null;
@@ -1238,7 +1264,7 @@
       }
       const reqId = nextReqId('rev');
       pending.set(reqId, ctx);
-      api.send({ requestId: reqId, targets: [{ model: stripModel(ctx.arbiter), messages: msgs }], searchOn: false })
+      sendSavedRequest('send', { requestId: reqId, targets: [{ model: stripModel(ctx.arbiter), messages: msgs }], searchOn: false })
         .catch(function (e) {
           pending.delete(reqId);
           streaming = null;

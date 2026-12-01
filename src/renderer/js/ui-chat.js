@@ -94,7 +94,7 @@
     U.$('#input').addEventListener('compositionend', function () { composing = false; });
     U.$('#input').addEventListener('keydown', function (e) {
       if (composing || e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+      if (e.key === 'Enter' && !e.shiftKey && !api.isMobile) { e.preventDefault(); send(); }
     });
     U.$('#btn-theme').addEventListener('click', function () {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -148,7 +148,7 @@
     // 启动后聚焦输入框，便于直接打字
     setTimeout(() => {
       const inp = U.$('#input');
-      if (inp && document.activeElement === document.body) inp.focus();
+      if (inp && document.activeElement === document.body && !api.isMobile) inp.focus();
     }, 150);
   }
 

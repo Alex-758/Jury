@@ -41,6 +41,10 @@ MM.util = {
 
   uid() { return 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); },
 
+  imageUrl(id, ext) {
+    return window.api && api.imageUrl ? api.imageUrl(id, ext) : 'mmimg://' + id + '.' + ext;
+  },
+
   fmtTime(ts) {
     const d = new Date(Number(ts));
     if (isNaN(d.getTime())) return ''; // 时间戳缺失或非法时不显示 NaN
@@ -59,6 +63,7 @@ MM.util = {
 
   copyText(text) {
     text = MM.util.stripEmoji(text);
+    if (window.api && api.copyText) return api.copyText(text);
     return navigator.clipboard.writeText(text).catch(() => {
       const ta = document.createElement('textarea');
       ta.value = text; document.body.appendChild(ta); ta.select();

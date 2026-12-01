@@ -14,6 +14,7 @@ store.json.legacy-*
 /config.json
 /sessions/
 /backups/
+/.pending-save/
 catalog.json
 window-state.json
 *.local.json
@@ -33,3 +34,17 @@ build/_pyinstaller/
 
 # 打包临时输出（dist 被锁时绕行用的目录）
 dist_build/
+
+# Codex local tools, Android SDK/emulators and local signing material
+.codex/
+
+# Local credentials and signing keys
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key

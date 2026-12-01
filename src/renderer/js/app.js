@@ -608,6 +608,15 @@ MM.defaults = {
             if (rvDirty) changed = true;
           }
         }
+        if (am.merge && ['streaming', 'pending', 'stopped'].indexOf(am.merge.status) >= 0 && !am.merge.stopped) {
+          am.merge.status = 'stopped';
+          am.merge.stopped = true;
+          if (Array.isArray(am.versions) && am.versions.length) {
+            const i = am.active >= 0 && am.active < am.versions.length ? am.active : am.versions.length - 1;
+            if (am.versions[i]) am.versions[i].merge = JSON.parse(JSON.stringify(am.merge));
+          }
+          changed = true;
+        }
         // 综合占位被固化（开始了却没有任何内容）：删掉空卡，「综合回答」入口可重来
         if (am.merge && !am.merge.content && !am.merge.usage && !am.merge.stopped) {
           am.merge = null;
@@ -724,6 +733,7 @@ MM.defaults = {
   // immediate：关窗 flush 等必须立刻写盘的路径直通，不等合帧窗口
   let savePendingKind = 0; // 0=无 1=configOnly 2=全量（全量是 configOnly 的超集，取最大）
   let saveTimer = 0;
+  let saveInFlight = false;
   const saveWaiters = [];
   let dirtyRetryTimer = 0;
   let dirtyRetryDelay = 3000;
@@ -749,7 +759,9 @@ MM.defaults = {
     }
   }
   async function doFlushSave() {
-    const kind = savePendingKind;
+    if (saveInFlight) return;
+    saveInFlight = true;
+    const kind = MM._dirty ? 2 : savePendingKind;
     savePendingKind = 0;
     // 只 resolve 进入本次落盘的 waiter：await 期间新加入的留给下一次 flush——
     // 否则被"在途 flush"抢答 true，调用方以为数据已落盘（最坏路径：导入备份后
@@ -762,8 +774,16 @@ MM.defaults = {
     } catch (e) {
       markSaveFail(e);
     }
-    if (ok) { MM._dirty = false; dirtyRetryDelay = 3000; }
+    if (ok) {
+      MM._dirty = false; dirtyRetryDelay = 3000;
+      if (dirtyRetryTimer) { clearTimeout(dirtyRetryTimer); dirtyRetryTimer = 0; }
+    }
+    saveInFlight = false;
     for (const w of mine) w(ok);
+    if (savePendingKind || saveWaiters.length) {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; }
+      doFlushSave();
+    }
     return ok;
   }
   MM.save = function (opts) {

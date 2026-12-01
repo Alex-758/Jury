@@ -185,7 +185,7 @@ async function webSearch(cfg, query, count = 6, opts) {
       const res = await fetch('https://api.tavily.com/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q, api_key: key, max_results: count }),
+        body: JSON.stringify({ query: q, api_key: key, max_results: count }), redirect: 'error',
         signal: ctrl.signal
       });
       if (!res.ok) throw new Error('Tavily ' + res.status + ': ' + (await readTextCapped(res, MAX_SEARCH_RESPONSE_CHARS)).slice(0, 200));
@@ -196,7 +196,7 @@ async function webSearch(cfg, query, count = 6, opts) {
       const res = await fetch('https://api.bochaai.com/v1/web-search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-        body: JSON.stringify({ query: q, count, summary: true }),
+        body: JSON.stringify({ query: q, count, summary: true }), redirect: 'error',
         signal: ctrl.signal
       });
       if (!res.ok) throw new Error('博查 ' + res.status + ': ' + (await readTextCapped(res, MAX_SEARCH_RESPONSE_CHARS)).slice(0, 200));

@@ -161,7 +161,7 @@
     const hasUsableModel = MM.settings.allFlatModels().some(m => m.hasKey);
     if (!hasUsableModel) {
       box.appendChild(U.el('div', { class: 'empty-guide' },
-        U.el('span', { class: 'eg-text' }, '首次使用：请先在左下角「设置 → 模型配置」中为服务商填写 API Key'),
+        U.el('span', { class: 'eg-text' }, api.isMobile ? '首次使用：请先打开「设置 → 模型配置」，为服务商填写 API Key' : '首次使用：请先在左下角「设置 → 模型配置」中为服务商填写 API Key'),
         U.el('button', { class: 'btn-secondary eg-btn', onclick: function () { MM.settings.open(); } }, '打开设置')));
     } else {
       // 已配置：给两个示例提问，点击直接填入输入框
@@ -220,7 +220,7 @@
     const body = U.el('div', { class: 'ac-body' + (streamingNow ? ' streaming' : ' md') });
     if (streamingNow) body.textContent = U.stripEmoji(res.content || '');
     else if (res.status === 'skipped') body.innerHTML = '<div class="ac-skipped">该模型不支持图片，且未从图中提取到文字，本轮已跳过</div>';
-    else if (res.status === 'error' && res.error) body.innerHTML = '<div class="ac-error">失败：' + U.esc(U.stripEmoji(res.error)) + '</div>';
+    else if (res.status === 'error' && res.error) body.innerHTML = (res.content ? mdHtml(res, res.content) : '') + '<div class="ac-error">失败：' + U.esc(U.stripEmoji(res.error)) + '</div>';
     else body.innerHTML = mdHtml(res, res.content);
     card.appendChild(body);
     const foot = U.el('div', { class: 'card-foot' });
@@ -353,7 +353,7 @@
     const mStatus = U.el('span', { class: 'ac-status' });
     // 非流式（历史快照）也要带上完成标记与用量，否则重开会话后综合卡片的头部是空的
     mStatus.innerHTML = live ? '<span class="spinner"></span>'
-      : (msg.stopped ? '<span class="badge muted">已停止</span>'
+      : (msg.stopped ? '<span class="badge muted">已停止</span>' : msg.error ? '<span class="badge err">失败</span>'
         : '<span class="badge ok">' + (msg.mode === 'model' ? '完成' : '已合并') + '</span>') + usageBadge(msg.usage, { modelId: msg.modelId });
     card.appendChild(U.el('div', { class: 'ac-head' },
       U.el('span', { class: 'ac-name' }, label),
@@ -908,7 +908,7 @@
       if (!im || !im.id) continue;
       n++;
       row.appendChild(U.el('img', {
-        class: 'msg-thumb', src: 'mmimg://' + im.id + '.' + im.ext, alt: im.name || '图片',
+        class: 'msg-thumb', src: U.imageUrl(im.id, im.ext), alt: im.name || '图片',
         title: (im.name || '图片') + (im.text ? '（已提取 ' + im.text.length + ' 字）' : '（未提取到文字）') + '，点击放大',
         onclick: function () { previewAttachment({ kind: 'image', id: im.id, ext: im.ext, name: im.name }); }
       }));

@@ -172,6 +172,9 @@ function createWindow() {
   });
   // 禁止页面内导航：一旦导航到远程页面，preload 暴露的 IPC 会被该页面拿到
   const wc = win.webContents;
+  wc.on('render-process-gone', () => {
+    for (const controller of activeRequests.values()) controller.abort();
+  });
   wc.on('will-navigate', (e, url) => {
     if (url === wc.getURL()) return; // 允许同页刷新
     e.preventDefault();
@@ -739,13 +742,12 @@ app.whenReady().then(() => {
         '这些密钥已按空处理，请在「设置 → 模型配置」中重新填写。'
     });
   }
-  // 系统不支持安全存储时密钥会明文落盘：只在实际存有密钥时提示一次，避免每次启动都打扰
+  // 安全存储不可用时拒绝写入密钥，保留已有文件。
   if (!store.encryptionAvailable() && hasAnyKey(db.config)) {
     dialog.showMessageBox({
       type: 'warning',
-      title: '密钥未加密保存',
-      message: '当前系统不支持 Electron 的安全存储（safeStorage），API 密钥将以明文形式保存在本机数据文件中。\n\n' +
-        '请勿把数据文件复制到网盘、聊天工具或不可信位置。'
+      title: '安全存储不可用',
+      message: '当前系统的安全存储（safeStorage）不可用，包含 API 密钥的配置暂时无法保存。请恢复系统安全存储后重试。'
     });
   }
   // 图片附件目录 + mmimg:// 协议；孤儿图片清理推迟到窗口显示之后（启动提速）：

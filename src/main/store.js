@@ -3,6 +3,7 @@
 //   config.json            配置（密钥 safeStorage/DPAPI 加密）
 //   sessions/index.json    会话顺序（{ v, order: [sessionId...] }）
 //   sessions/<fileId>.json 单个会话全文
+//   .pending-save/         保存批次的回滚记录；中途退出时在下次读取前恢复
 //   backups/auto-<日期>/   每日自动备份（硬链接当天被替换前的文件，几乎零占用），滚动 7 份
 //   backups/bak-<时间戳>/  多实例冲突备份，滚动 5 份
 //   backups/<tag>-<时间戳>/ 覆盖类操作（导入）前的整库快照
@@ -74,9 +75,15 @@ function decryptValue(v) {
 
 // 只克隆 config（很小），不复制 sessions
 function encryptConfig(config) {
-  if (!config || typeof config !== 'object' || !canEncrypt()) return config;
+  if (!config || typeof config !== 'object') return config;
+  if (!canEncrypt()) {
+    const keys = [...(Array.isArray(config.providers) ? config.providers : []),
+      ...(Array.isArray(config.models) ? config.models : []), config.search];
+    if (keys.some(p => p && p.apiKey)) throw new Error('系统安全存储不可用，API 密钥未保存，请恢复安全存储后重试');
+    return config;
+  }
   const cfg = JSON.parse(JSON.stringify(config));
-  for (const p of (Array.isArray(cfg.providers) ? cfg.providers : [])) {
+  for (const p of [...(Array.isArray(cfg.providers) ? cfg.providers : []), ...(Array.isArray(cfg.models) ? cfg.models : [])]) {
     if (p && typeof p === 'object') p.apiKey = encryptValue(p.apiKey);
   }
   if (cfg.search && typeof cfg.search === 'object') cfg.search.apiKey = encryptValue(cfg.search.apiKey);
@@ -87,7 +94,7 @@ function encryptConfig(config) {
 function decryptData(data) {
   if (!data || typeof data !== 'object' || !data.config || typeof data.config !== 'object') return data;
   const cfg = data.config;
-  for (const p of (Array.isArray(cfg.providers) ? cfg.providers : [])) {
+  for (const p of [...(Array.isArray(cfg.providers) ? cfg.providers : []), ...(Array.isArray(cfg.models) ? cfg.models : [])]) {
     if (p && typeof p === 'object') p.apiKey = decryptValue(p.apiKey);
   }
   if (cfg.search && typeof cfg.search === 'object') cfg.search.apiKey = decryptValue(cfg.search.apiKey);
@@ -95,16 +102,55 @@ function decryptData(data) {
 }
 
 // ---------- 低层写 ----------
+let saveTransaction = null;
+function journalDir() { return path.join(dataDir, '.pending-save'); }
+function rememberFile(f) {
+  if (!saveTransaction || saveTransaction.files.has(f)) return;
+  const journal = journalDir();
+  if (!saveTransaction.started) { fs.mkdirSync(journal); saveTransaction.started = true; }
+  const backup = String(saveTransaction.files.size);
+  const existed = fs.existsSync(f);
+  if (existed) {
+    try { fs.linkSync(f, path.join(journal, backup)); }
+    catch (err) { fs.copyFileSync(f, path.join(journal, backup)); }
+  }
+  saveTransaction.files.set(f, { file: path.relative(dataDir, f), backup: backup, existed: existed });
+  writeAtomicRaw(path.join(journal, 'manifest.json'), JSON.stringify(Array.from(saveTransaction.files.values())));
+}
+function recoverSave() {
+  const journal = journalDir();
+  if (!fs.existsSync(journal)) return;
+  const manifest = path.join(journal, 'manifest.json');
+  if (!fs.existsSync(path.join(journal, 'committed')) && fs.existsSync(manifest)) {
+    const entries = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+    for (const entry of entries.reverse()) {
+      if (!/^(config\.json|sessions[\\/][^\\/]+\.json)$/.test(entry.file) || !/^\d+$/.test(entry.backup)) {
+        throw new Error('保存恢复记录无效，已保留原始数据');
+      }
+      const f = path.join(dataDir, entry.file);
+      if (entry.existed) {
+        const backup = path.join(journal, entry.backup);
+        const restore = f + '.restore';
+        if (fs.existsSync(restore)) fs.unlinkSync(restore);
+        try { fs.linkSync(backup, restore); } catch (err) { fs.copyFileSync(backup, restore); }
+        fs.renameSync(restore, f);
+      } else if (fs.existsSync(f)) fs.unlinkSync(f);
+    }
+  }
+  fs.rmSync(journal, { recursive: true, force: true });
+}
 // fsync 后再 rename：否则断电时 rename 元数据可能先于数据块落盘，文件截断
 function writeAtomic(f, str) {
+  rememberFile(f);
+  writeAtomicRaw(f, str);
+  mtimes.set(f, statMtime(f));
+}
+function writeAtomicRaw(f, str) {
   const tmp = f + '.tmp';
   fs.writeFileSync(tmp, str, 'utf8');
-  try {
-    const fd = fs.openSync(tmp, 'r+');
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  } catch (err) { /* fsync 失败不阻断保存：最坏退回无 fsync 的原行为 */ }
+  const fd = fs.openSync(tmp, 'r+');
+  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, f);
-  mtimes.set(f, statMtime(f));
 }
 
 function readJson(f) {
@@ -284,6 +330,7 @@ function migrateLegacy() {
 
 // ---------- 读 ----------
 function load() {
+  recoverSave();
   corrupts = [];
   decryptFailures = 0;
   sessionCache.clear();
@@ -391,6 +438,24 @@ function encryptionAvailable() { return canEncrypt(); }
 
 // ---------- 写（差量） ----------
 function save(data) {
+  if (fs.existsSync(journalDir())) load();
+  const transaction = { started: false, files: new Map() };
+  saveTransaction = transaction;
+  try {
+    const result = saveFiles(data);
+    if (transaction.started) writeAtomicRaw(path.join(journalDir(), 'committed'), '1');
+    saveTransaction = null;
+    try { recoverSave(); } catch (err) { /* 已提交，只剩临时副本，下次启动清理 */ }
+    return result;
+  } catch (err) {
+    saveTransaction = null;
+    try { recoverSave(); load(); }
+    catch (restoreError) { err.message += '；恢复未完成，原数据保留在 ' + journalDir() + '：' + restoreError.message; }
+    throw err;
+  }
+}
+
+function saveFiles(data) {
   autoBackup(); // 每天第一次保存前，把磁盘旧数据留底（详见 autoBackup 注释）
   pruneBackupDirs('auto-', 7); // 滚动清理每次保存都跑：手工堆积的旧备份不必等到下一天才清
   pruneBackupDirs('bak-', 5);
@@ -462,7 +527,8 @@ function save(data) {
   for (const id of Array.from(sessionCache.keys())) {
     if (seenIds.has(id)) continue;
     const f = sessionFile(id);
-    try { fs.unlinkSync(f); } catch (e) { /* 文件本就不存在：忽略 */ }
+    rememberFile(f);
+    try { fs.unlinkSync(f); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     sessionCache.delete(id);
     // 同时释放文件名占用：否则删掉的 id 名字永远不可复用（长会话反复增删会累积占位）
     const name = fileIds.get(id);

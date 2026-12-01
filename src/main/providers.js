@@ -332,7 +332,7 @@ async function streamChat(m, messages, opts) {
       method: 'POST',
       headers: authHeaders(m),
       body: JSON.stringify(buildBody(m, messages, { stream: true, searchOn, includeUsage: withUsage })),
-      signal: ctrl.signal
+      signal: ctrl.signal, redirect: 'error'
     });
     const netErr = e => {
       if (abortedByTimeout) return new Error('连接超时：服务器 120 秒未响应');
@@ -346,7 +346,7 @@ async function streamChat(m, messages, opts) {
         res = await doFetch(withUsage);
       } catch (e) {
         if (signal && signal.aborted) throw new Error('已停止');
-        const transientNetwork = !abortedByTimeout && !(e && e.name === 'AbortError');
+        const transientNetwork = !abortedByTimeout && ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'].includes(e && e.cause && e.cause.code);
         if (transientNetwork && attempts < 2) {
           attempts++;
           await waitRetry(800 * Math.pow(2, attempts - 1), ctrl.signal);
@@ -355,6 +355,8 @@ async function streamChat(m, messages, opts) {
         throw netErr(e);
       }
       if (!res.ok && withUsage && (res.status === 400 || res.status === 422)) {
+        const detail = await readDetail(res);
+        if (!/stream_options|include_usage/i.test(detail)) throw new Error(friendlyHttpError(res.status, detail));
         // 自托管端点不认 stream_options 时，去掉参数后重试；这是能力降级，不计入临时错误重试次数。
         try { Promise.resolve(res.body && res.body.cancel()).catch(function () {}); } catch (e) { /* 已断 */ }
         withUsage = false;
@@ -377,6 +379,7 @@ async function streamChat(m, messages, opts) {
     const dec = new TextDecoder();
     let buf = '';
     let sawData = false; // 是否出现过 SSE 的 data: 行
+    let sawEnd = false;
     let rawText = '';    // 未知 Content-Type 时用于回退成"完整 JSON"解析
     let rawTruncated = false; // 回退缓冲是否因超限被截断（报错文案要与截断对应）
     // 单行 SSE 处理；抽成函数是为了流结束时能处理最后一行（可能没有换行结尾）
@@ -384,11 +387,13 @@ async function streamChat(m, messages, opts) {
       if (!line.startsWith('data:')) return;
       sawData = true;
       const data = line.slice(5).trim();
-      if (!data || data === '[DONE]') return;
+      if (!data) return;
+      if (data === '[DONE]') { sawEnd = true; return; }
       let j;
-      try { j = JSON.parse(data); } catch (e) { return; }
+      try { j = JSON.parse(data); } catch (e) { throw new Error('流式响应数据格式无效，已保留收到的部分回答'); }
 
       if (m.apiFormat === 'anthropic') {
+        if (j.type === 'message_stop' || (j.type === 'message_delta' && j.delta && j.delta.stop_reason)) sawEnd = true;
         if (j.type === 'content_block_delta') {
           const d = j.delta || {};
           if (d.type === 'text_delta' && d.text) { content += d.text; onEvent({ type: 'delta', text: d.text }); }
@@ -433,7 +438,7 @@ async function streamChat(m, messages, opts) {
         }
         const ch = j.choices && j.choices[0];
         if (!ch) return;
-        if (ch.finish_reason) finish = mapStopReason(ch.finish_reason);
+        if (ch.finish_reason) { sawEnd = true; finish = mapStopReason(ch.finish_reason); }
         const d = ch.delta || ch.message || {}; // 个别网关整段只发一个 message 形态的帧
         const ctext = typeof d.content === 'string' ? d.content : textOf(d.content);
         if (ctext) { content += ctext; onEvent({ type: 'delta', text: ctext }); }
@@ -474,12 +479,14 @@ async function streamChat(m, messages, opts) {
       for (const line of text.split('\n')) handleLine(line.trim());
       if (!content && !reasoning && !sawData) throw new Error('服务端未返回任何内容（响应格式无法识别）');
       if (!content && !reasoning) throw new Error('服务端未返回任何内容（可能被网关拦截或上游出错）');
+      if (sawData && !sawEnd) finish = 'interrupted';
       return { content, reasoning, usage, finish };
     }
 
     // 流式读取（Content-Type 是 event-stream，或未声明为 JSON）
     const reader = res.body.getReader();
     activeReader = reader;
+    let responseBytes = 0;
     for (;;) {
       let chunk;
       try {
@@ -491,6 +498,8 @@ async function streamChat(m, messages, opts) {
       }
       const { done, value } = chunk;
       if (done) break;
+      responseBytes += value.byteLength;
+      if (responseBytes > MAX_RESPONSE_CHARS) throw new Error('服务端响应超过 10MB，已中止接收');
       bumpIdle(); // 收到数据，重置空闲计时
       const text = dec.decode(value, { stream: true });
       buf += text;
@@ -526,6 +535,7 @@ async function streamChat(m, messages, opts) {
     if (!content && !reasoning && !sawData) throw new Error('服务端未返回任何内容（响应格式无法识别）');
     // 出现过 data: 帧但没有任何正文：上游失败被网关吞成空流，不能显示"✓ 完成"的空回答
     if (!content && !reasoning) throw new Error('服务端未返回任何内容（可能被网关拦截或上游出错）');
+    if (sawData && !sawEnd) finish = 'interrupted';
     return { content, reasoning, usage, finish };
   } catch (e) {
     if (abortedByTimeout) {
@@ -583,11 +593,12 @@ async function chatOnce(m) {
         else body.max_tokens = 100;
       }
       const res = await fetch(chatEndpoint(m), {
-        method: 'POST', headers: authHeaders(m), body: JSON.stringify(body), signal: ctrl.signal
+        method: 'POST', headers: authHeaders(m), body: JSON.stringify(body), signal: ctrl.signal, redirect: 'error'
       });
       if (!res.ok) {
         const err = new Error(friendlyHttpError(res.status, (await readDetail(res))));
         err.status = res.status;
+        err.retryDelay = retryDelay(res, attempt);
         throw err;
       }
       const responseBody = await readTextCapped(res, MAX_RESPONSE_CHARS);
@@ -599,6 +610,9 @@ async function chatOnce(m) {
         // 200 + 网关错误页（HTML/纯文本）时英文 SyntaxError 会直接漏到界面
         throw new Error('响应不是有效 JSON（可能为网关错误页）：' + rawBody.slice(0, 100));
       }
+      const full = extractFull(j, m.apiFormat);
+      if (full.error) throw new Error('服务端返回错误：' + full.error);
+      if (!full.content && !full.reasoning) throw new Error('服务端未返回任何内容（响应格式无法识别）');
       if (m.apiFormat === 'anthropic') {
         const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
         if (text) return text;
@@ -619,8 +633,8 @@ async function chatOnce(m) {
       lastErr = err;
       // 仅对服务端繁忙/限流重试；参数/鉴权错误重试无意义（529 是 Anthropic 官方过载码）
       const retryable = err.status === 503 || err.status === 429 || err.status === 502 || err.status === 504 || err.status === 529;
-      if (!retryable || attempt === maxAttempts) throw err;
-      await new Promise(r => setTimeout(r, 1500 * attempt));
+      if (!retryable || attempt === maxAttempts || err.retryDelay == null) throw err;
+      await waitRetry(err.retryDelay);
     } finally {
       clearTimeout(timeout);
     }
@@ -647,7 +661,7 @@ async function listModels(m) {
   try {
     let res;
     try {
-      res = await fetch(modelsEndpoint(m), { method: 'GET', headers: authHeaders(m), signal: ctrl.signal });
+      res = await fetch(modelsEndpoint(m), { method: 'GET', headers: authHeaders(m), signal: ctrl.signal, redirect: 'error' });
     } catch (e) {
       if (e && (e.name === 'AbortError' || /abort/i.test(String(e.name)))) throw new Error('连接超时：服务器 20 秒未响应');
       throw new Error('网络请求失败：' + ((e.cause && e.cause.message) || e.message));

@@ -150,7 +150,7 @@
     else status = a.text ? a.chars + ' 字' : '提取中…';
     const chip = U.el('div', { class: 'att-chip' + (a.kind === 'file' ? ' doc' : '') + (a.failed ? ' failed' : ''), title: a.name || '' },
       a.kind === 'image' && a.id
-        ? U.el('img', { class: 'att-thumb', src: 'mmimg://' + a.id + '.' + a.ext, alt: '' })
+        ? U.el('img', { class: 'att-thumb', src: U.imageUrl(a.id, a.ext), alt: '' })
         : U.el('span', { class: 'att-ico' }, '文件'),
       U.el('div', { class: 'att-meta' },
         U.el('div', { class: 'att-name' }, a.name || (a.kind === 'image' ? '图片' : '文档')),
@@ -182,7 +182,7 @@
     if (!ov || !body) return;
     body.innerHTML = '';
     if (a.kind === 'image') {
-      body.appendChild(U.el('img', { class: 'av-img', src: 'mmimg://' + a.id + '.' + a.ext, alt: a.name || '图片' }));
+      body.appendChild(U.el('img', { class: 'av-img', src: U.imageUrl(a.id, a.ext), alt: a.name || '图片' }));
     } else {
       body.appendChild(U.el('pre', { class: 'av-pre' }, a.text || ''));
     }

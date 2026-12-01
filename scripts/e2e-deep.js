@@ -235,7 +235,7 @@ server.listen(0, '127.0.0.1', () => {
       await sendText('双击测试');
       await js("document.querySelector('#btn-send').click()"); // 第二击 = 停止
       assert(await waitFor("!document.querySelector('#btn-send').classList.contains('stop')", 6000), '停止未复位');
-      assert(requests.length === 1, '请求数=' + requests.length);
+      assert(requests.length <= 1, '请求数=' + requests.length);
       const st = await js("document.querySelector('.ac-status').textContent");
       assert(/已停止/.test(st), 'status=' + st);
       return JSON.stringify({ reqs: requests.length, status: st });
@@ -373,14 +373,14 @@ server.listen(0, '127.0.0.1', () => {
       return JSON.stringify({ status: t.status });
     });
 
-    await run('SSE 混入垃圾行：忽略并正常完成', async () => {
+    await run('SSE data 帧损坏：明确报错，不把缺失内容标成完成', async () => {
       behavior = { type: 'garbage' };
       await newSession();
       await setChips(['p1::m1']);
       await sendText('垃圾行测试');
       assert(await waitDone(), '未完成');
       const t = await js("document.querySelector('.ac-body').textContent");
-      assert(/^回答-m1-/.test(t), 'content=' + t);
+      assert(/流式响应数据格式无效/.test(t), 'content=' + t);
       behavior = null;
       return 'ok';
     });

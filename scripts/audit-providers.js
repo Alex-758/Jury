@@ -138,7 +138,7 @@ async function run() {
     reqCount === 2 && sawOptions && out.content === '行' && out.usage && out.usage.input === 3 && out.usage.output === 2,
     JSON.stringify({ reqCount, sawOptions, usage: out.usage }));
 
-  // 8c) 两次都 400（错误与参数无关）：报第二次的错误，不无限重试
+  // 8c) 400 与参数无关：直接报错，不重复提交相同请求。
   handler = (req, res) => {
     reqCount++;
     res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -147,8 +147,8 @@ async function run() {
   err = null;
   try { await providers.streamChat(Object.assign(model(base), { provider: 'custom' }), [{ role: 'user', content: 'hi' }], { onEvent: () => {} }); }
   catch (e) { err = e; }
-  check('降级重试后仍失败按原错误报出（只重试一次）',
-    !!err && /model not found/.test(err.message) && reqCount === 4,
+  check('普通 400 按原错误报出，不进行无关的参数降级重试',
+    !!err && /model not found/.test(err.message) && reqCount === 3,
     'reqCount=' + reqCount + ' err=' + (err && err.message));
 
   // 9) SSE 错误帧（one-api 类网关转发上游失败）：必须报错，不能返回"✓ 完成"的空回答
