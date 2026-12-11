@@ -62,3 +62,80 @@ html.mobile { --ctl-h: 40px; --gut: 16px; height: 100%; }
   .mobile #toast { max-width: calc(100vw - 28px); font-size: 14px; }
 }
 @media (min-width: 800px) { .mobile #mobile-menu { display: none; } }
+
+/* Layout refresh: two-row mobile header and a single-column reading flow. */
+@media (max-width: 799px) {
+  :root { --gut: 16px; }
+  .mobile #topbar {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-rows: 42px 40px;
+    grid-template-areas: "menu title" "actions actions";
+    align-content: center;
+    min-height: 90px;
+    padding: 4px 12px;
+    gap: 0 8px;
+  }
+  .mobile #mobile-menu { grid-area: menu; width: 44px; min-width: 44px; min-height: 38px; }
+  .mobile #session-title { grid-area: title; font-size: 15px; }
+  .mobile .topbar-actions {
+    grid-area: actions;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    overflow-x: auto;
+    padding: 0;
+  }
+  .mobile #topbar .btn-ghost { flex: 0 0 auto; min-height: 36px; padding: 4px 3px; font-size: 12px; }
+  .mobile #topbar .toggle { flex: 0 0 auto; min-height: 34px; gap: 2px; padding: 3px 2px; font-size: 12px; }
+  .mobile #topbar .tgl-track { width: 24px; height: 15px; }
+  .mobile #topbar .tgl-track::after { width: 11px; height: 11px; }
+  .mobile #topbar .toggle input:checked + .tgl-track::after { transform: translateX(9px); }
+  .mobile .tgl-label { max-width: none; }
+  .mobile #win-controls { display: none; }
+  .mobile #messages { padding: 18px 16px 10px; }
+  .mobile #model-chips { scrollbar-width: none; }
+  .mobile #model-chips::-webkit-scrollbar, .mobile .settings-side::-webkit-scrollbar { display: none; }
+  .mobile .settings-side { scrollbar-width: none; }
+  .mobile #messages > .user-msg,
+  .mobile #messages > .answers,
+  .mobile #messages > .round-tools,
+  .mobile #messages > .merge-card,
+  .mobile #messages > .review-card { max-width: none; }
+  .mobile .answers { grid-template-columns: minmax(0, 1fr); row-gap: 15px; }
+  .mobile .answer-card { padding: 0; }
+  .mobile .answers .answer-card + .answer-card { padding-top: 16px; }
+  .mobile .answer-card .ac-body { max-width: none; }
+  .mobile #composer { padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
+  .mobile #model-chips { margin-bottom: 7px; }
+  .mobile .input-row { padding: 7px; border-radius: 14px; }
+  .mobile .settings-dialog { flex-direction: column; border-radius: 14px; }
+  .mobile .settings-side {
+    width: calc(100% - 46px);
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 12px 8px 9px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .mobile .settings-title { width: auto; flex: 0 0 auto; padding: 0 8px 0 2px; font-size: 15px; }
+  .mobile .settings-nav { flex: 0 0 auto; min-height: 38px; padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+  .mobile .settings-nav.active { box-shadow: inset 0 -2px 0 var(--accent); }
+  .mobile .settings-spacer, .mobile #btn-settings-close { display: none; }
+  .mobile .settings-main { min-height: 0; flex: 1; overflow: hidden; }
+  .mobile .settings-pane.active { height: 100%; max-height: none; overflow: auto; padding: 18px 16px 28px; }
+  .mobile .pm-head { padding: 14px 48px 13px 16px; }
+  .mobile .pm-body { padding: 17px 16px 22px; }
+}
+
+@media (max-width: 374px) {
+  .mobile #topbar .toggle { gap: 2px; padding-inline: 2px; font-size: 12px; }
+  .mobile #topbar .btn-ghost { padding-inline: 3px; font-size: 12px; }
+}

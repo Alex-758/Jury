@@ -172,7 +172,7 @@ window.api = {
   listModels: model => providers.listModels(resolveModel(model)),
   testModel: model => providers.chatOnce(resolveModel(model)),
   getCatalog,
-  appVersion: async () => '1.5.7-android.1',
+  appVersion: async () => '1.5.8-android.1',
   checkUpdate: async () => { throw new Error('安卓版为本地测试版，暂未发布在线更新'); },
   async search(query, count, id) {
     const controller = new AbortController();
@@ -239,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('topbar').prepend(toggle);
   const topbar = document.getElementById('topbar');
   const actions = topbar.querySelector('.topbar-actions');
-  for (const id of ['btn-session-prompt', 'btn-export-session']) topbar.insertBefore(document.getElementById(id), actions);
+  for (const id of ['btn-export-session', 'btn-session-prompt']) actions.insertBefore(document.getElementById(id), actions.firstChild);
   document.getElementById('input').placeholder = '输入消息…';
   const shade = document.createElement('button');
   shade.id = 'mobile-shade'; shade.setAttribute('aria-label', '关闭会话列表');

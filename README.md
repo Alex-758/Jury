@@ -5,7 +5,7 @@
 Jury 是一个本地运行的多模型聊天工作台，适合对比观点、核对信息和整理结论。支持 Windows 和 Android，自行配置模型服务地址与 API Key。
 
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20Android-blue)
-![版本](https://img.shields.io/badge/version-1.5.7-green)
+![版本](https://img.shields.io/badge/version-1.5.8-green)
 
 ## 下载与开始
 

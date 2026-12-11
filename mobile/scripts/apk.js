@@ -24,7 +24,7 @@ try {
   run(process.platform === 'win32' ? 'gradlew.bat' : './gradlew', [debug ? 'assembleDebug' : 'assembleRelease', '--console=plain', '--no-daemon']);
   const output = path.join(root, 'dist/android');
   fs.mkdirSync(output, { recursive: true });
-  const filename = 'Jury-Android-1.5.7-android.1' + (debug ? '-debug' : '') + '.apk';
+  const filename = 'Jury-Android-1.5.8-android.1' + (debug ? '-debug' : '') + '.apk';
   const target = path.join(output, filename);
   if (debug) fs.copyFileSync(path.join(android, 'app/build/outputs/apk/debug/app-debug.apk'), target);
   else {

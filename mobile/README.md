@@ -2,11 +2,11 @@
 
 桌面端继续使用原来的 Electron 工程。`mobile/` 使用 Capacitor 包装共享的聊天界面、模型协议与搜索实现，并通过 Java 提供 Android 网络、后台服务、存储、文件选择、离线中文 OCR 和剪贴板能力。
 
-当前版本：`1.5.7-android.1`（versionCode `1050701`），包名 `com.local.jury`。
+当前版本：`1.5.8-android.1`（versionCode `1050801`），包名 `com.local.jury`。
 
 ## 安装与使用
 
-本地签名 APK 输出到 `dist/android/Jury-Android-1.5.7-android.1.apk`，支持 Android 10 及以上。Android System WebView 需要 Chromium 102 或更新版本；老系统如无法启动，应先更新系统 WebView。Huawei WebView 使用独立版本号，其兼容性需要真机补测。
+本地签名 APK 输出到 `dist/android/Jury-Android-1.5.8-android.1.apk`，支持 Android 10 及以上。Android System WebView 需要 Chromium 102 或更新版本；老系统如无法启动，应先更新系统 WebView。Huawei WebView 使用独立版本号，其兼容性需要真机补测。
 
 安装后打开「会话 → 设置 → 模型配置」填写自己的服务地址和 API Key。支持 OpenAI 兼容和 Anthropic 接口、多模型并发、流式输出、综合回答与交叉审查。密钥由 Android Keystore 加密保存在应用私有目录中，界面只读取是否已填写的标记。
 

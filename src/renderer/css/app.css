@@ -36,7 +36,7 @@
   --ink-text: #faf9f5;      /* 墨底按钮上的文字色 */
   --radius: 8px;
   --radius-lg: 10px;
-  --gut: 28px;      /* 主区左右留白 */
+  --gut: 30px;      /* 主区左右留白 */
   --sbw: 8px;       /* 滚动条宽度，与下方 ::-webkit-scrollbar 的 width 保持一致 */
   --ctl-h: 34px;    /* 输入框 / 按钮统一高度 */
 }
@@ -1133,6 +1133,81 @@ details.sources[open] > :not(summary), details.reasoning[open] > :not(summary) {
 .uu-chartwrap { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-start; }
 .uu-bars { flex: 1 1 420px; min-width: 300px; }
 .uu-rank { flex: 1 1 220px; min-width: 200px; }
+
+/* ---------- 布局更新：拓宽会话栏，收拢顶栏操作 ---------- */
+#sidebar { width: 248px; }
+.side-head { padding: 20px 18px 14px; gap: 16px; }
+.logo { min-height: 28px; }
+#session-search { padding-bottom: 10px; }
+.session-item { padding: 11px 12px; margin-bottom: 4px; }
+.side-foot { padding: 10px 14px; }
+
+#topbar {
+  height: 92px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: 40px 36px;
+  grid-template-areas:
+    "title prompt export window"
+    ". search automatic review";
+  align-content: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 6px var(--gut);
+}
+.topbar-actions { display: contents; }
+#session-title { grid-area: title; min-width: 0; font-size: 16px; }
+#btn-session-prompt { grid-area: prompt; }
+#btn-export-session { grid-area: export; }
+#win-controls { grid-area: window; }
+#tgl-search-wrap { grid-area: search; justify-self: start; }
+#tgl-auto-wrap { grid-area: automatic; justify-self: start; }
+#tgl-review-wrap { grid-area: review; justify-self: start; }
+#topbar .btn-ghost { min-height: 34px; padding-inline: 9px; }
+#topbar .toggle { min-height: 32px; padding-inline: 8px; font-size: 12px; background: var(--panel-2); }
+#topbar .toggle:hover { background: var(--panel-3); }
+
+#messages { padding-top: 27px; }
+#messages > .user-msg,
+#messages > .answers,
+#messages > .round-tools,
+#messages > .merge-card,
+#messages > .review-card {
+  width: 100%;
+  max-width: 1120px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.answers { column-gap: 0; row-gap: 20px; }
+.answer-card { padding-inline: 24px; }
+.answers .answer-card:first-child { padding-left: 0; }
+.answers .answer-card:last-child { padding-right: 0; }
+.ac-body { max-width: 76ch; font-size: 14px; line-height: 1.85; }
+.answer-card .ac-body { max-width: none; }
+.merge-card .ac-body, .review-card .ac-body { max-width: 78ch; }
+
+#composer { padding: 14px max(var(--gut), calc((100% - 1120px) / 2)) 18px; }
+#model-chips { gap: 7px; margin-bottom: 10px; }
+.input-row { border-radius: 13px; padding: 10px 11px; box-shadow: 0 3px 14px rgba(69, 64, 54, .055); }
+.input-row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.settings-dialog { width: min(1180px, 94vw); border-radius: 15px; }
+.settings-side { width: 176px; padding: 24px 13px 14px; }
+.settings-title { padding-bottom: 20px; }
+.settings-nav { min-height: 40px; }
+.settings-nav.active { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.settings-pane.active { padding: 26px 30px 30px; }
+.pm-head { padding: 20px 58px 18px 30px; }
+.pm-body { padding: 24px 30px 30px; }
+
+@media (max-width: 1120px) and (min-width: 800px) {
+  :root { --gut: 22px; }
+  #sidebar { width: 220px; }
+  #topbar { column-gap: 7px; padding-inline: var(--gut); }
+  #topbar .toggle { gap: 5px; padding-inline: 6px; font-size: 12px; }
+  #topbar .btn-ghost { padding-inline: 6px; font-size: 12px; }
+  .settings-pane.active { padding-inline: 22px; }
+}
 .uu-rk { padding: 7px 0 8px; border-bottom: 1px solid var(--border); }
 .uu-rk:last-child { border-bottom: none; }
 .uu-rk .r1 { display: flex; align-items: center; gap: 7px; font-size: 12.5px; white-space: nowrap; }
